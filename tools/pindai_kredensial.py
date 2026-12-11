@@ -11,8 +11,8 @@ from pathlib import Path
 
 POLA_RAHASIA = [
     ("PEM Private Key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
-    ("Non-empty Password", re.compile(r"(?i)(wifi_password|mqtt_password|password|kata_sandi)\s*[:=]\s*['\"]?[^\s'\"#]{3,}")),
-    ("Token/API Key", re.compile(r"(?i)(api_key|secret_key|bearer\s+[a-z0-9\-_\.]{12,}|ghp_[a-zA-Z0-9]{20,})")),
+    ("Non-empty Password", re.compile(r"(?i)(wifi_password|mqtt_password|password|kata_sandi)[ \t]*[:=][ \t]*['\"]?[^\s'\"#]{3,}")),
+    ("Token/API Key", re.compile(r"(?i)(api_key|secret_key|bearer[ \t]+[a-z0-9\-_\.]{12,}|ghp_[a-zA-Z0-9]{20,})")),
 ]
 
 ABAIKAN_JALUR = {".git", ".venv", "target", "data/raw", "data/interim"}
@@ -25,6 +25,15 @@ def boleh_pindai(p: Path) -> bool:
     if p.suffix.lower() in {".zip", ".npz", ".exe", ".dll", ".rlib", ".rmeta", ".pdf"}:
         return False
     return True
+
+
+def baris_aman(potongan: str, konteks: str) -> bool:
+    return (
+        "option_env!" in konteks
+        or "os.environ.get" in konteks
+        or "UNCONFIGURED" in potongan
+        or "re.compile" in konteks
+    )
 
 
 def main() -> None:
@@ -41,9 +50,8 @@ def main() -> None:
         for nama_pola, rgx in POLA_RAHASIA:
             for m in rgx.finditer(teks):
                 potongan = m.group(0)
-                if "option_env!" in teks[max(0, m.start() - 30) : m.end() + 30]:
-                    continue
-                if "UNCONFIGURED" in potongan or "contoh" in p.name:
+                konteks = teks[max(0, m.start() - 30) : m.end() + 40]
+                if baris_aman(potongan, konteks) or "contoh" in p.name:
                     continue
                 temuan.append(f"[Berkas] {p}: {nama_pola} -> {potongan[:40]}")
 
@@ -58,10 +66,8 @@ def main() -> None:
         for nama_pola, rgx in POLA_RAHASIA:
             for m in rgx.finditer(log.stdout):
                 potongan = m.group(0)
-                if "pindai_kredensial" in potongan or "UNCONFIGURED" in potongan:
-                    continue
-                # Abaikan baris regex definisi sendiri atau contoh kosong
-                if "re.compile" in log.stdout[max(0, m.start() - 30) : m.start()]:
+                konteks = log.stdout[max(0, m.start() - 40) : m.end() + 40]
+                if baris_aman(potongan, konteks):
                     continue
                 temuan.append(f"[Riwayat Git] {nama_pola} -> {potongan[:40]}")
 

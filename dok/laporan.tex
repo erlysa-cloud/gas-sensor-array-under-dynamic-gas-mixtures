@@ -1,0 +1,112 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[scaled=0.90]{helvet}
+\usepackage{courier}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,graphicx,booktabs,tabularx,longtable}
+\usepackage[table]{xcolor}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+% Seluruh angka hasil TIDAK diketik manual di berkas ini, melainkan dimuat dari nilai.tex.
+\IfFileExists{nilai.tex}{\input{nilai}}{\input{nilai_contoh}}
+
+\title{Laporan Penugasan Teknologi IoT — Tugas P3 (D3)\\
+\large Kelas 5A -- Kelompok [ISI NOMOR KELOMPOK]}
+\author{[ISI NAMA DAN NRP ANGGOTA KELOMPOK]}
+\date{\tanggalLaporan{}}
+
+\begin{document}
+\maketitle
+
+\section{Ringkasan}
+Dokumen ini melaporkan pengerjaan sisi tepi (\textit{edge}) oleh Kelas 5A untuk tugas pemodelan \textbf{P3} pada himpunan data \textbf{D3} (\textit{Gas Sensor Array Under Dynamic Gas Mixtures})~\cite{uci_d3_2015,fonollosa2015reservoir}. Pekerjaan mencakup penyiapan dan verifikasi integritas data secara bertahap (\textit{chunked}), pembagian blok waktu berjeda tanpa kebocoran, pelatihan garis dasar regresi Ridge dan model utama TinyMLP, kuantisasi \texttt{int8} serta ekspor otomatis ke firmware Embedded Rust (\textit{Jalur B: std di atas ESP-IDF}), desain kontrak MQTT dan OTA v1.0, serta skrip uji kesetaraan pada host. Pengujian pada perangkat keras fisik ESP32-S3, akuisisi sensor langsung (\textit{mode live}), serta integrasi broker dan server OTA Kelas 5C ditandai terbuka dengan status \textbf{[PERLU VERIFIKASI]} sampai perangkat keras dan infrastruktur pasangan tersedia.
+
+\section{Data dan Pembagiannya}
+\subsection{Kartu Data Ringkas D3}
+Himpunan data D3~\cite{uci_d3_2015} berlisensi CC BY 4.0 berisi dua berkas kampanye pengukuran kontinu pada 100~Hz selama $\approx 12$~jam per kampanye: \texttt{ethylene\_CO.txt} (etilena + CO) dan \texttt{ethylene\_methane.txt} (etilena + metana). Pembacaan mentah sensor $S_i$ dikonversi ke resistansi melalui hubungan $\text{k}\Omega = 40000 / S_i$. Dari pembacaan bertahap oleh \texttt{src/muat.py}, total baris valid terbaca adalah \barisTotalValid{} (\barisCOValid{} baris pada kampanye CO dan \barisMethaneValid{} baris pada kampanye metana), dengan selisih terhadap metadata laman UCI (\texttt{4.178.504} instans) sebesar \selisihLaman{} baris (rincian lengkap pada \texttt{data/kartu\_data\_D3.md} dan \texttt{data/checksums.sha256}).
+
+\subsection{Protokol Pembagian Blok Waktu Berjeda}
+Kedua berkas kampanye diproses terpisah dan \textbf{tidak} digabung menjadi satu kolam data. Setiap kampanye dibagi menjadi 6 blok waktu berurutan ($B_0 \dots B_5$):
+\begin{itemize}[leftmargin=*]
+  \item Blok $B_5$ dibekukan sebagai himpunan uji akhir di dalam \texttt{hasil/manifes\_uji.json} (SHA-256: \texttt{\shaManifes{}}) sebelum penyetelan hiperparameter dijalankan.
+  \item Blok $B_0 \dots B_4$ dipakai untuk validasi silang bersarang 5 lipatan luar (\textit{nested CV}).
+  \item Pada setiap batas blok latih dan blok uji/validasi, jendela selebar jeda minimum \jedaBaris{} baris ($\ge$ panjang jendela 1000 baris / 10 detik) dibuang untuk mencegah kebocoran waktu dan kebocoran jendela.
+  \item Parameter penskalaan (\textit{mean} dan \textit{std}) dihitung secara ketat hanya di dalam lipatan latih (\texttt{src/praproses.py}).
+\end{itemize}
+
+\section{Metode}
+\subsection{Pra-pemrosesan dan Ekstraksi Fitur}
+Setiap jendela sepanjang 1000 cuplikan (10 detik @ 100~Hz, langkah geser 500 cuplikan) menghasilkan 80 fitur dari 16 sensor Figaro TGS (5 fitur per sensor: rata-rata, simpangan baku, selisih rata-rata paruh kedua terhadap paruh pertama untuk menangkap transien~\cite{fonollosa2015reservoir}, nilai minimum, dan nilai maksimum). Total jendela terbentuk adalah \jendelaCO{} pada \texttt{ethylene\_CO} dan \jendelaMethane{} pada \texttt{ethylene\_methane}. Seluruh parameter dipusatkan pada \texttt{src/konfigurasi.yaml}.
+
+\subsection{Model, Anggaran Memori, dan Ekspor ke Rust}
+Garis dasar yang digunakan adalah regresi Ridge multi-target dengan $\alpha$ disetel pada lingkar dalam CV. Model utama adalah TinyMLP 2 lapis tersembunyi (\texttt{80 -> 32 -> 16 -> 2}) dengan aktivasi ReLU dan kuantisasi bobot simetris \texttt{int8} satu skala per lapis. Anggaran memori yang ditetapkan sebelum pelatihan selesai adalah: maksimum bobot $16.384$~byte, maksimum penyangga kerja $4.096$~byte, dan batas latensi p95 $10{,}0$~ms. Skrip \texttt{tools/ekspor\_bobot.py} membangkitkan \texttt{firmware/src/model.rs} secara otomatis (SHA-256: \texttt{\shaModelRs{}}) dengan ukuran bobot \ukuranBobotByte{}~byte dan penyangga kerja \penyanggaKerjaByte{}~byte.
+
+\subsection{Jalur Firmware Rust}
+Firmware memilih \textbf{Jalur B (\texttt{std} di atas ESP-IDF)}~\cite{esp_rs_book,espidf_ota} agar integrasi Wi-Fi, MQTT v5.0~\cite{mqtt_v5}, SNTP, dan partisi dual-slot OTA A/B (\texttt{firmware/partisi.csv}) dapat memanfaatkan antarmuka resmi ESP-IDF~\cite{espidf_partitions}. Pemisahan modul (\texttt{akuisisi.rs}, \texttt{inferensi.rs}, \texttt{telemetri.rs}, \texttt{ota.rs}, \texttt{jaringan.rs}) memastikan modul inferensi terisolasi dari jaringan.
+
+\section{Hasil}
+\subsection{Perbandingan Validasi Silang (Garis Dasar vs Model Utama)}
+Pada kampanye \texttt{ethylene\_CO}, MAE rata-rata ($\pm$ simpangan baku) antar-lipatan pada garis dasar Ridge adalah $\ridgeCoMaeMean{} \pm \ridgeCoMaeStd{}$~ppm (CO) dan $\ridgeEtMaeMean{} \pm \ridgeEtMaeStd{}$~ppm (etilena), sedangkan pada TinyMLP sebesar $\mlpCoMaeMean{} \pm \mlpCoMaeStd{}$~ppm (CO) dan $\mlpEtMaeMean{} \pm \mlpEtMaeStd{}$~ppm (etilena) (sumber: \texttt{hasil/metrik\_P3\_utama.json} dan \texttt{hasil/skor\_per\_lipatan.csv}).
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{gbr/skor_per_lipatan.pdf}{%
+    \includegraphics[width=0.78\textwidth]{gbr/skor_per_lipatan.pdf}%
+  }{%
+    \fbox{\parbox{0.75\textwidth}{\centering \textit{Gambar belum dirender: \texttt{gnuplot} belum dijalankan pada lingkungan penyusunan [PERLU VERIFIKASI].}}}%
+  }
+  \caption[MAE per lipatan validasi silang]{MAE per lipatan validasi silang blok waktu pada kampanye \texttt{ethylene\_CO}. Sumber data: \texttt{dok/dat/skor\_per\_lipatan.dat}; skrip: \texttt{dok/gnuplot/skor\_per\_lipatan.gp}.}
+  \label{gbr:skorlipatan}
+\end{figure}
+
+\subsection{Evaluasi Himpunan Uji Beku dan Dampak Kuantisasi}
+Pada himpunan uji beku $B_5$ (\texttt{hasil/ringkasan\_evaluasi\_P3.json}), TinyMLP \texttt{f32} mencapai MAE CO \mlpBekuCoMae{}~ppm (RMSE \mlpBekuCoRmse{}, Bias \mlpBekuCoBias{}, $R^2$ \mlpBekuCoRdua{}) dan MAE etilena \mlpBekuEtMae{}~ppm (RMSE \mlpBekuEtRmse{}, Bias \mlpBekuEtBias{}, $R^2$ \mlpBekuEtRdua{}). Simulasi kuantisasi \texttt{int8} menghasilkan MAE CO \simIntCoMae{}~ppm dan MAE etilena \simIntEtMae{}~ppm. Pengukuran langsung di papan fisik ESP32-S3 (\textit{Papan int8}) berstatus \textbf{[PERLU VERIFIKASI]}.
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{gbr/residu_p3.pdf}{%
+    \includegraphics[width=0.78\textwidth]{gbr/residu_p3.pdf}%
+  }{%
+    \fbox{\parbox{0.75\textwidth}{\centering \textit{Gambar belum dirender: \texttt{gnuplot} belum dijalankan pada lingkungan penyusunan [PERLU VERIFIKASI].}}}%
+  }
+  \caption[Diagram sebar prediksi vs acuan etilena]{Diagram sebar konsentrasi etilena prediksi terhadap acuan pada himpunan uji beku $B_5$. Sumber data: \texttt{dok/dat/residu\_p3.dat}; skrip: \texttt{dok/gnuplot/residu\_p3.gp}.}
+  \label{gbr:residup3}
+\end{figure}
+
+\section{Pengujian dan Bukti}
+\begin{itemize}[leftmargin=*]
+  \item \texttt{T-DAT-01..03}: lulus melalui \texttt{data/checksums.sha256} dan \texttt{data/kartu\_data\_D3.md}.
+  \item \texttt{T-VAL-01..04}: lulus melalui uji unit \texttt{src/praproses.py --uji-unit}, \texttt{hasil/manifes\_uji.json}, dan verifikasi dua jalan \texttt{src/evaluasi.py}.
+  \item \texttt{T-MOD-01..03}: lulus melalui \texttt{hasil/skor\_per\_lipatan.csv} dan pemeriksaan anggaran pada \texttt{tools/ekspor\_bobot.py}.
+  \item \texttt{T-INF-01..03}, \texttt{T-MQTT-01..06}, \texttt{T-OTA-01..07}, \texttt{T-RPL-01}, \texttt{T-LIV-01}: logika inti lolos \texttt{cargo test} pada host, sedangkan eksekusi pada papan fisik ESP32-S3 dan broker Kelas 5C berstatus \textbf{[PERLU VERIFIKASI]}.
+\end{itemize}
+
+\section{Keterbatasan dan Butir Belum Selesai}
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Pengukuran di papan fisik ESP32-S3 [PERLU VERIFIKASI]:} belum ada papan fisik terhubung pada lingkungan pengembangan saat ini, sehingga \texttt{hasil/uji\_acuan\_papan.csv}, \texttt{hasil/waktu\_inferensi.csv}, dan \texttt{hasil/live\_rekaman.csv} belum berasal dari eksekusi perangkat keras.
+  \item \textbf{Integrasi dengan Kelas 5C [PERLU VERIFIKASI]:} penandatanganan kontrak M2, pengujian broker bersama, serta kampanye OTA ujung-ke-ujung (\texttt{I1}--\texttt{I6}) memerlukan pasangan kelompok Kelas 5C.
+  \item \textbf{Kompilasi visual gnuplot dan \LaTeX{} [PERLU VERIFIKASI]:} \texttt{gnuplot} dan \texttt{pdflatex} belum terpasang pada lingkungan penyusunan sehingga keluaran visual grafik dan PDF akhir perlu dikompilasi ulang pada mesin penilai/mahasiswa.
+  \item \textbf{Batas klaim mode \textit{replay} vs \textit{live}:} angka akurasi/galat pada mode \textit{replay} hanya membuktikan kesetaraan model terhadap D3, bukan kemampuan larik sensor fisik di ruang kuliah dalam mengenali gas nyata tanpa kalibrasi ulang.
+\end{enumerate}
+
+\section{Pernyataan Integritas}
+\begin{enumerate}[leftmargin=*]
+  \item Pembagian kerja yang sebenarnya: [ISI PEMBAGIAN KERJA NYATA SETIAP ANGGOTA KELOMPOK].
+  \item Seluruh angka kinerja yang terisi berasal dari berkas keluaran pengujian Python (\texttt{hasil/*.json}, \texttt{hasil/*.csv}) dan pengujian unit Rust (\texttt{cargo test}); butir perangkat keras dan integrasi yang belum dijalankan dinyatakan terbuka sebagai \textbf{[PERLU VERIFIKASI]}.
+  \item Daftar pekerjaan yang belum selesai tercantum pada Bagian Keterbatasan dan berkas \texttt{README.md}.
+  \item Daftar pernyataan bertanda \textbf{[PERLU VERIFIKASI]} beserta alasannya tercantum pada Bagian Keterbatasan dan \texttt{README.md}.
+  \item Arsip ini tidak memuat kredensial, kata sandi, token, maupun kunci privat pada sumber kode, konfigurasi, maupun riwayat \textit{commit}.
+\end{enumerate}
+\vspace{1.2cm}
+\noindent Tanda tangan seluruh anggota kelompok: \underline{\hspace{6cm}}
+
+\bibliographystyle{IEEEtran}
+\bibliography{referensi}
+\end{document}

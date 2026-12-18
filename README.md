@@ -8,18 +8,34 @@ Repositori ini berisi rantai kerja lengkap untuk tugas P3: pemrosesan data dan p
 
 ## Daftar Isi
 
-1. [Struktur Repositori](#2-struktur-repositori)
-2. [Prasyarat & Versi Alat](#3-prasyarat--versi-alat)
-3. [Cara Menjalankan](#4-cara-menjalankan)
-4. [Peta Keluaran ke Angka di Laporan](#5-peta-keluaran-ke-angka-di-laporan)
-5. [Status Pengerjaan](#6-status-pengerjaan)
-6. [Butir yang Perlu Diverifikasi](#7-butir-yang-perlu-diverifikasi)
-7. [Pernyataan Bebas Kredensial](#8-pernyataan-bebas-kredensial)
+1. [Identitas Kelompok](#1-identitas-kelompok)
+2. [Struktur Repositori](#2-struktur-repositori)
+3. [Prasyarat & Versi Alat](#3-prasyarat--versi-alat)
+4. [Cara Menjalankan](#4-cara-menjalankan)
+5. [Peta Keluaran ke Angka di Laporan](#5-peta-keluaran-ke-angka-di-laporan)
+6. [Status Pengerjaan](#6-status-pengerjaan)
+7. [Butir yang Perlu Diverifikasi](#7-butir-yang-perlu-diverifikasi)
+8. [Pernyataan Bebas Kredensial](#8-pernyataan-bebas-kredensial)
 
 ---
 
+## 1. Identitas Kelompok
 
-## 1. Struktur Repositori
+| Item | Keterangan |
+|---|---|
+| Kelas / Kelompok | `5A` — Kelompok `[ISI NOMOR KELOMPOK]` |
+| Tugas Pemodelan | `P3` — Regresi konsentrasi pada dataset `D3` |
+
+**Anggota & pembagian kerja**
+
+| No | Nama / NRP | Bagian Kerja |
+|---|---|---|
+| 1 | `[ISI NAMA / NRP]` | `[ISI BAGIAN KERJA NYATA]` |
+| 2 | `[ISI NAMA / NRP]` | `[ISI BAGIAN KERJA NYATA]` |
+
+---
+
+## 2. Struktur Repositori
 
 | Folder / Berkas | Isi |
 |---|---|
@@ -34,7 +50,7 @@ Repositori ini berisi rantai kerja lengkap untuk tugas P3: pemrosesan data dan p
 
 ---
 
-## 2. Prasyarat & Versi Alat
+## 3. Prasyarat & Versi Alat
 
 | Alat | Versi |
 |---|---|
@@ -48,7 +64,7 @@ Dependensi Rust tercatat di `firmware/Cargo.toml` dan `firmware/Cargo.lock`.
 
 ---
 
-## 3. Cara Menjalankan
+## 4. Cara Menjalankan
 
 > Semua perintah di bawah dijalankan di **PowerShell** (Windows).
 

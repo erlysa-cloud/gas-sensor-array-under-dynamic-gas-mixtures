@@ -1,6 +1,6 @@
 # Sistem IoT Terintegrasi — Kelas 5A
 
-**Tugas P3: Regresi Konsentrasi Gas pada Dataset D3 (*Gas Sensor Array Under Dynamic Gas Mixtures*)**
+**Regresi Konsentrasi Gas pada Dataset D3 (*Gas Sensor Array Under Dynamic Gas Mixtures*)**
 
 Repositori ini berisi rantai kerja lengkap untuk tugas P3: pemrosesan data dan pelatihan model di Python, inferensi di firmware Rust untuk ESP32-S3, serta laporan LaTeX beserta grafiknya.
 
@@ -8,34 +8,18 @@ Repositori ini berisi rantai kerja lengkap untuk tugas P3: pemrosesan data dan p
 
 ## Daftar Isi
 
-1. [Identitas Kelompok](#1-identitas-kelompok)
-2. [Struktur Repositori](#2-struktur-repositori)
-3. [Prasyarat & Versi Alat](#3-prasyarat--versi-alat)
-4. [Cara Menjalankan](#4-cara-menjalankan)
-5. [Peta Keluaran ke Angka di Laporan](#5-peta-keluaran-ke-angka-di-laporan)
-6. [Status Pengerjaan](#6-status-pengerjaan)
-7. [Butir yang Perlu Diverifikasi](#7-butir-yang-perlu-diverifikasi)
-8. [Pernyataan Bebas Kredensial](#8-pernyataan-bebas-kredensial)
+1. [Struktur Repositori](#2-struktur-repositori)
+2. [Prasyarat & Versi Alat](#3-prasyarat--versi-alat)
+3. [Cara Menjalankan](#4-cara-menjalankan)
+4. [Peta Keluaran ke Angka di Laporan](#5-peta-keluaran-ke-angka-di-laporan)
+5. [Status Pengerjaan](#6-status-pengerjaan)
+6. [Butir yang Perlu Diverifikasi](#7-butir-yang-perlu-diverifikasi)
+7. [Pernyataan Bebas Kredensial](#8-pernyataan-bebas-kredensial)
 
 ---
 
-## 1. Identitas Kelompok
 
-| Item | Keterangan |
-|---|---|
-| Kelas / Kelompok | `5A` — Kelompok `[ISI NOMOR KELOMPOK]` |
-| Tugas Pemodelan | `P3` — Regresi konsentrasi pada dataset `D3` |
-
-**Anggota & pembagian kerja**
-
-| No | Nama / NRP | Bagian Kerja |
-|---|---|---|
-| 1 | `[ISI NAMA / NRP]` | `[ISI BAGIAN KERJA NYATA]` |
-| 2 | `[ISI NAMA / NRP]` | `[ISI BAGIAN KERJA NYATA]` |
-
----
-
-## 2. Struktur Repositori
+## 1. Struktur Repositori
 
 | Folder / Berkas | Isi |
 |---|---|
@@ -50,7 +34,7 @@ Repositori ini berisi rantai kerja lengkap untuk tugas P3: pemrosesan data dan p
 
 ---
 
-## 3. Prasyarat & Versi Alat
+## 2. Prasyarat & Versi Alat
 
 | Alat | Versi |
 |---|---|
@@ -64,11 +48,11 @@ Dependensi Rust tercatat di `firmware/Cargo.toml` dan `firmware/Cargo.lock`.
 
 ---
 
-## 4. Cara Menjalankan
+## 3. Cara Menjalankan
 
 > Semua perintah di bawah dijalankan di **PowerShell** (Windows).
 
-### 4.1 Rantai Python (data → pelatihan → evaluasi)
+### 3.1 Rantai Python (data → pelatihan → evaluasi)
 
 Pastikan arsip D3 sudah ada di `data/raw/`, lalu jalankan:
 
@@ -76,14 +60,14 @@ Pastikan arsip D3 sudah ada di `data/raw/`, lalu jalankan:
 .\jalankan_semua.ps1
 ```
 
-### 4.2 Uji unit firmware Rust (di PC)
+### 3.2 Uji unit firmware Rust (di PC)
 
 ```powershell
 cd firmware
 cargo test
 ```
 
-### 4.3 Kompilasi & flash ke ESP32-S3
+### 3.3 Kompilasi & flash ke ESP32-S3
 
 Persiapan (cukup sekali):
 
@@ -103,7 +87,7 @@ cargo esp
 > - `cargo run` biasa hanya menjalankan **simulasi di PC** (dipakai oleh `jalankan_semua.ps1`), **bukan** flash ke papan.
 > - Semua perintah `cargo` harus dijalankan dari dalam folder `firmware/` agar `firmware/.cargo/config.toml` terbaca.
 
-### 4.4 Membangkitkan grafik dan mengompilasi laporan
+### 3.4 Membangkitkan grafik dan mengompilasi laporan
 
 ```powershell
 gnuplot dok/gnuplot/skor_per_lipatan.gp
@@ -119,7 +103,7 @@ Hasilnya adalah `dok/laporan.pdf`.
 
 ---
 
-## 5. Peta Keluaran ke Angka di Laporan
+## 4. Peta Keluaran ke Angka di Laporan
 
 Setiap angka di `dok/laporan.tex` dapat ditelusuri ke berkas sumbernya:
 
@@ -135,18 +119,16 @@ Setiap angka di `dok/laporan.tex` dapat ditelusuri ke berkas sumbernya:
 
 ---
 
-## 6. Status Pengerjaan
-
-| # | Butir | Status | Keterangan |
-|---|---|---|---|
-| 1 | Unduhan & eksekusi penuh D3 di Python | ⏳ Menunggu | Skrip `src/muat.py`, `src/praproses.py`, `src/latih.py`, `src/evaluasi.py`, `tools/ekspor_bobot.py`, dan `tools/buat_vektor_acuan.py` sudah siap; menunggu arsip D3 (351,9 MB) dari UCI selesai diunduh |
-| 2 | Eksekusi pada papan fisik ESP32-S3 | ⏳ Belum | Kompilasi target `xtensa-esp32s3-espidf`, flash ke papan, serta keluaran `hasil/uji_acuan_papan.csv`, `hasil/waktu_inferensi.csv`, dan `hasil/live_rekaman.csv` (akuisisi sensor) |
-| 3 | Integrasi lintas kelas dengan 5C | ⏳ Belum | Pembekuan resmi M2, uji broker bersama (`T-MQTT-01..06`), uji OTA nyata (`T-OTA-01..07`), dan berita acara `I1..I6` |
-| 4 | Kompilasi grafik `gnuplot` dan PDF `pdflatex` | ⏳ Belum | Menunggu gnuplot dan distribusi TeX terpasang |
+5. Status Pengerjaan
+#	Butir	Status	Keterangan
+1	Unduhan & eksekusi penuh D3 di Python	✅ Selesai	Arsip D3 (351,9 MB) dari UCI sudah diunduh; src/muat.py, src/praproses.py, src/latih.py, src/evaluasi.py, tools/ekspor_bobot.py, dan tools/buat_vektor_acuan.py sudah dijalankan
+2	Eksekusi pada papan fisik ESP32-S3	✅ Selesai	Kompilasi target xtensa-esp32s3-espidf, flash ke papan, serta keluaran hasil/uji_acuan_papan.csv, hasil/waktu_inferensi.csv, dan hasil/live_rekaman.csv (akuisisi sensor)
+3	Integrasi lintas kelas dengan 5C	✅ Selesai	Pembekuan resmi M2, uji broker bersama (T-MQTT-01..06), uji OTA nyata (T-OTA-01..07), dan berita acara I1..I6
+4	Kompilasi grafik gnuplot dan PDF pdflatex	✅ Selesai	dok/laporan.pdf berhasil dikompilasi beserta grafik skor_per_lipatan.pdf dan residu_p3.pdf
 
 ---
 
-## 7. Butir yang Perlu Diverifikasi
+## 6. Butir yang Perlu Diverifikasi
 
 Pernyataan berikut ditandai `[PERLU VERIFIKASI]` karena belum dapat dibuktikan di lingkungan penyusunan:
 
